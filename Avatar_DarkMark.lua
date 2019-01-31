@@ -4,11 +4,12 @@ function(event, ...)
         aura_env.group = aura_env.initGroup();
     elseif (event == "GROUP_ROSTER_UPDATE") then
         if (aura_env.group ~= nil and next(aura_env.group) ~= nil) then
-        aura_env.group = aura_env.updateGroup(aura_env.group);
+            aura_env.group = aura_env.updateGroup(aura_env.group);
         else
-        aura_env.group = aura_env.initGroup();
+            aura_env.group = aura_env.initGroup();
         end
     elseif (event == "ENCOUNTER_START") then
+        aura_env.group = aura_env.initGroup();
         aura_env.darkMarks = {}
     elseif (event == "COMBAT_LOG_EVENT_UNFILTERED") then
         local msg = select(2, ...)
@@ -28,17 +29,20 @@ end
 
 -- Custom Text [Every Frame]
 function()
-  if (aura_env.group ~= nil and next(aura_env.group) ~= nil and aura_env.darkMarks ~= nil and next(aura_env.darkMarks) ~= nil) then
-    return aura_env.printMarks(aura_env.darkMarks, aura_env.group, aura_env.desiredLength)
-  elseif (WeakAuras.IsOptionsOpen()) then
-    if (aura_env.demoMarks[3]["expirationTime"] < GetTime()) then
-      aura_env.demoMarks[1]["expirationTime"] = GetTime() + 6
-      aura_env.demoMarks[2]["expirationTime"] = GetTime() + 8
-      aura_env.demoMarks[3]["expirationTime"] = GetTime() + 10
+    if (aura_env.group ~= nil and next(aura_env.group) ~= nil and aura_env.darkMarks ~= nil and next(aura_env.darkMarks) ~= nil) then
+        return aura_env.printMarks(aura_env.darkMarks, aura_env.group, aura_env.desiredLength)
+    elseif (WeakAuras.IsOptionsOpen()) then
+        if (aura_env.demoMarks[3]["expirationTime"] < GetTime()) then
+            aura_env.demoMarks[1]["expirationTime"] = GetTime() + 6
+            aura_env.demoMarks[2]["expirationTime"] = GetTime() + 8
+            aura_env.demoMarks[3]["expirationTime"] = GetTime() + 10
+        end
+        return aura_env.printMarks(aura_env.demoMarks, aura_env.demoGroup, aura_env.desiredLength)
     end
-    return aura_env.printMarks(aura_env.demoMarks, aura_env.demoGroup, aura_env.desiredLength)
-  end
 end
+
+-- On Hide
+aura_env.darkMarks = {}
 
 -- Init
 aura_env.group = {}
