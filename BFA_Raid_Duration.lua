@@ -13,6 +13,17 @@ function(event, ...)
     aura_env.debuffTable = aura_env.buildDebuffTable();
     -- Iterate Through Table, Sort Into New Table, Order For Key, GUID For Value
     aura_env.sortTable = aura_env.buildSortTable(aura_env.debuffTable);
+
+    -- If the user wants frames to glow
+    if (aura_env.shouldWeMakeFramesGlow()) then
+        -- Unglow Previous Frames
+        aura_env.stopFramesGlow(aura_env.glowTable);
+        -- Build Glow Table with GUID For Key, Unit For Value
+        aura_env.glowTable = aura_env.buildGlowTable(aura_env.debuffTable);
+        -- Glow New Frames
+        aura_env.makeFramesGlow(aura_env.glowTable);
+    end
+
     -- Return True
     return not aura_env.tableIsEmpty(aura_env.debuffTable);
   end
@@ -61,6 +72,7 @@ aura_env.spellId = 289383; -- Chaotic Displacement
 aura_env.iconId = select(3, GetSpellInfo(aura_env.spellId));
 aura_env.spellName = select(1, GetSpellInfo(aura_env.spellId));
 -- aura_env.config.lines is how many players we will print
+-- aura_env.config.glow if we should make frames glow
 
 -- Dynamic Variables
 aura_env.report = "";
@@ -81,6 +93,7 @@ aura_env.combatLogPrefixes = {
 aura_env.nameTable = {};
 aura_env.sortTable = {};
 aura_env.debuffTable = {};
+aura_env.glowTable = {};
 
 -- Functions
 aura_env.isCombatEvent = function(event)
@@ -163,11 +176,53 @@ aura_env.shouldWeBuildNameTable = function(nameTable)
     return true;
 end
 
+aura_env.buildGlowTable = function(debuffTable)
+    local glowTable = {};
+
+    for guid in pairs(debuffTable) do
+        glowTable[guid] = guid;
+    end
+
+    return glowTable;
+end
+
+aura_env.shouldWeMakeFramesGlow = function()
+    -- If the user has enabled the feature and the table is ready
+    return aura_env.config.glow 
+        and aura_env.tableIsReady(aura_env.debuffTable)
+        and aura_env.tableIsReady(aura_env.glowTable);
+end
+
+aura_env.makeFramesGlow = function(glowTable)
+    for guid in pairs(glowTable) do
+        local frame = aura_env.GetFrame(guid);
+        aura_env.makeFrameGlow(frame);
+    end
+end
+
+aura_env.stopFramesGlow = function(glowTable)
+    for guid in pairs(glowTable) do
+        local frame = aura_env.GetFrame(guid);
+        aura_env.stopFrameGlow(frame);
+    end
+end
+
+aura_env.makeFrameGlow = function(frame)
+    local LCG = LibStub("LibCustomGlow-1.0");
+    LCG.PixelGlow_Start(frame);
+end
+
+aura_env.stopFrameGlow = function(frame)
+    local LCG = LibStub("LibCustomGlow-1.0");
+    LCG.PixelGlow_Stop(frame);
+end
+
 aura_env.clearTables = function()
     -- Do we need to free tables?
     aura_env.nameTable = {};
     aura_env.sortTable = {};
     aura_env.debuffTable = {};
+    aura_env.glowTable = {};
 end
 
 aura_env.tableIsReady = function(tbl)
@@ -177,7 +232,9 @@ end
 
 aura_env.tablesAreReady = function()
     -- Check if each table is ready
-    return aura_env.tableIsReady(aura_env.nameTable) and aura_env.tableIsReady(aura_env.debuffTable) and aura_env.tableIsReady(aura_env.sortTable);
+    return aura_env.tableIsReady(aura_env.nameTable) 
+        and aura_env.tableIsReady(aura_env.debuffTable) 
+        and aura_env.tableIsReady(aura_env.sortTable);
 end
 
 aura_env.tableIsEmpty = function(tbl)
@@ -286,4 +343,84 @@ aura_env.buildDemoReport = function()
     aura_env.demoDebuffTable = aura_env.trimDemoDebuffTable(aura_env.demoDebuffTable);
     local sortTable = aura_env.buildSortTable(aura_env.demoDebuffTable);
     return aura_env.buildReport(aura_env.demoNameTable, sortTable, aura_env.demoDebuffTable);
+end
+
+-- Find Raid Frame https://wago.io/FindRaidFrame
+function aura_env.GetFrame(target)
+    if not UnitExists(target) then
+        if type(target) == "string" and target:find("Player") then
+            target = select(6,GetPlayerInfoByGUID(target))
+        else
+            return 
+        end
+    end    
+    -- Healbot
+    if IsAddOnLoaded("HealBot") then
+        for _,frame in pairs(HealBot_Unit_Button) do
+            if UnitIsUnit(frame.unit, target) then
+                return frame
+            end
+        end
+    end
+    -- Vuhdo
+    if IsAddOnLoaded("VuhDo") and VUHDO_CONFIG["SHOW_PANELS"] then
+        for _, v in pairs(VUHDO_UNIT_BUTTONS) do
+            if v[1].raidid and UnitIsUnit(v[1].raidid, target) then
+                return v[1]
+            end 
+        end
+    end
+    --Grid (1)
+    if IsAddOnLoaded("Grid") then
+        for _, frame in pairs(Grid.modules.GridFrame.registeredFrames) do
+            if frame:IsVisible() then
+                if frame.unit and UnitIsUnit(frame.unit, target) then
+                    return frame
+                end
+            end
+        end
+    end
+    --Grid2
+    if IsAddOnLoaded("Grid2") then
+        for _, frame in pairs(Grid2Frame.registeredFrames) do
+            if frame:IsVisible() then
+                if frame.unit and UnitIsUnit(frame.unit, target) then
+                    return frame
+                end
+            end
+        end
+    end
+    -- ElvUI
+    if ElvUF then
+        for _,frame in pairs(ElvUF.objects) do
+            if (frame.unitframeType == "raid" 
+                or frame.unitframeType == "party" 
+                or frame.unitframeType == "raid40"
+            )
+            and frame:IsVisible() and frame.unit and UnitIsUnit(frame.unit, target)
+            then
+                return frame
+            end
+        end
+    end
+    --Lastly, default frames
+    if CompactRaidFrameContainer.groupMode == "flush" then
+        for _,frame in pairs(CompactRaidFrameContainer.flowFrames) do
+            if frame.unit and frame:IsVisible() and UnitIsUnit(frame.unit, target) then
+                return frame
+            end
+        end
+    else
+        for i = 1,8 do
+            for j = 1,5 do
+                local frame = _G["CompactRaidGroup"..i.."Member"..j]
+                if frame:IsVisible() and frame.unit and UnitIsUnit(frame.unit, target)
+                then
+                    return frame
+                end
+            end
+        end
+    end
+    -- debug - uncomment below if you're seeing issues
+    --print("Raid Frame Finder (WA) - No frame found. Target sent: ".. target)
 end
