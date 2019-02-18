@@ -5,13 +5,11 @@ function(event, ...)
   -- Check If Event == Combat Log Event Unfiltered
   -- Check If ((Spell Aura Applied Related Event and Debuff) or Unit Died
   if (aura_env.isCombatEvent(event) and (aura_env.isDebuffEvent(subEvent, spellId) or aura_env.isDeathEvent(subEvent))) then
-    -- Build Name Table If Needed
-    if (aura_env.shouldWeBuildNameTable(aura_env.nameTable)) then
-      aura_env.nameTable = aura_env.buildNameTable();
-    end
     -- Iterate Through Raid, Table GUID For Key, Duration End For Value
+    aura_env.debuffTable = wipe(aura_env.debuffTable);
     aura_env.debuffTable = aura_env.buildDebuffTable();
     -- Iterate Through Table, Sort Into New Table, Order For Key, GUID For Value
+    aura_env.sortTable = wipe(aura_env.sortTable);
     aura_env.sortTable = aura_env.buildSortTable(aura_env.debuffTable);
 
     -- If the user wants frames to glow
@@ -19,6 +17,7 @@ function(event, ...)
         -- Unglow Previous Frames
         aura_env.stopFramesGlow(aura_env.glowTable);
         -- Build Glow Table with GUID For Key, Unit For Value
+        aura_env.glowTable = wipe(aura_env.glowTable);
         aura_env.glowTable = aura_env.buildGlowTable(aura_env.debuffTable);
         -- Glow New Frames
         aura_env.makeFramesGlow(aura_env.glowTable);
@@ -33,6 +32,8 @@ end
 function(event)
   -- If Encounter End
   if (aura_env.isEncounterEndEvent(event)) then
+    -- Stop Frame Glow
+    aura_env.stopFramesGlow(aura_env.glowTable);
     -- Clear Tables
     aura_env.clearTables();
     -- Reset Dynamic Variables
@@ -54,7 +55,7 @@ function()
   -- Check If There Is Changes and Debuff Table, Order Table, Name Table are not null
   if (aura_env.shouldUpdate(currentTime, aura_env.lastUpdate) and aura_env.tablesAreReady()) then
     -- Build String with Names in order, up to custom option limit
-    aura_env.report = aura_env.buildReport(aura_env.nameTable, aura_env.sortTable, aura_env.debuffTable);
+    aura_env.report = aura_env.buildReport(aura_env.sortTable, aura_env.debuffTable);
     -- Prevent Further Rebuilding Till Next Update
     aura_env.lastUpdate = currentTime;
   end
@@ -90,12 +91,11 @@ aura_env.combatLogPrefixes = {
 };
 
 -- Tables
-aura_env.nameTable = {};
 aura_env.sortTable = {};
 aura_env.debuffTable = {};
 aura_env.glowTable = {};
 
--- Functions
+-- Event Functions
 aura_env.isCombatEvent = function(event)
     return event ~= nil and event == aura_env.combatLogEvent;
 end
@@ -115,6 +115,7 @@ aura_env.isEncounterEndEvent = function(event)
     return event ~= nil and event == aura_env.encounterEndEvent;
 end
 
+-- Table Builders
 aura_env.buildDebuffTable = function()
     local debuffTable = {};
     
@@ -134,8 +135,8 @@ aura_env.buildSortTable = function(debuffTable)
     local sortTable = {};
     
     -- Ascending Order Sort
-    local sortFunction = function(nameA, nameB)
-        return nameA < nameB;
+    local sortFunction = function(durationA, durationB)
+        return durationA < durationB;
     end
     
     if (aura_env.tableIsReady(debuffTable)) then
@@ -153,29 +154,6 @@ aura_env.buildSortTable = function(debuffTable)
     return sortTable;
 end
 
-aura_env.buildNameTable = function()
-    local nameTable = {};
-    
-    -- Build Name Table, GUID for Key, Name For Value
-    for unit in WA_IterateGroupMembers() do
-        local guid = UnitGUID(unit);
-        local name = WA_ClassColorName(unit);
-        if (guid ~= nil and name ~= nil) then
-            nameTable[guid] = name;
-        end
-    end
-    
-    return nameTable;
-end
-
-aura_env.shouldWeBuildNameTable = function(nameTable)
-    local tableIsReady = aura_env.tableIsReady(nameTable);
-    if (tableIsReady) then
-        return aura_env.tableIsEmpty(nameTable);
-    end
-    return true;
-end
-
 aura_env.buildGlowTable = function(debuffTable)
     local glowTable = {};
 
@@ -186,6 +164,86 @@ aura_env.buildGlowTable = function(debuffTable)
     return glowTable;
 end
 
+-- Table Utility Functions
+aura_env.clearTables = function()
+    aura_env.sortTable = wipe(aura_env.sortTable);
+    aura_env.debuffTable = wipe(aura_env.debuffTable);
+    aura_env.glowTable = wipe(aura_env.glowTable);
+end
+
+aura_env.tableIsReady = function(tbl)
+    -- Check if var is not nil and var is a table
+    return tbl ~= nil and type(tbl) == "table";
+end
+
+aura_env.tablesAreReady = function()
+    -- Check if each table is ready
+    return aura_env.tableIsReady(aura_env.debuffTable) 
+        and aura_env.tableIsReady(aura_env.sortTable);
+end
+
+aura_env.tableIsEmpty = function(tbl)
+    -- Assumes Tbl Is A Table
+    return next(tbl, nil) == nil;
+end
+
+-- Report Functions
+aura_env.buildHeader = function()
+  local iconSettings = ":30:30:0:-10:48:48:4:44:4:44"
+  return string.format("|T%d%s|t %s\n\n", aura_env.iconId, iconSettings, aura_env.spellName)
+end
+
+aura_env.buildReport = function(sortTable, debuffTable)
+    local report = aura_env.buildHeader();
+    local currentTime = GetTime();
+    
+    -- Build String with Names in order, and debuff present up to custom option limit
+    for k, guid in pairs(sortTable) do
+        if (tonumber(k) <= aura_env.config.lines and debuffTable[guid] ~= nil and aura_env.getPlayerInfoByGUID(guid) ~= nil) then
+            local name = aura_env.getColoredPlayerNameByGUID(guid)
+            local endDuration = tonumber(debuffTable[guid]);
+            local durationLeft = endDuration -  currentTime;
+            report = string.format("%s%s - %.1f\n", report, name, durationLeft);
+        end
+    end
+    
+    return report;
+end
+
+-- Report Utility Functions
+aura_env.shouldUpdate = function(currentTime, lastUpdate)
+  -- Update Every 100ms
+  return lastUpdate == nil or currentTime >= lastUpdate + 0.1;
+end
+
+aura_env.getPlayerNameByGUID = function(guid)
+    local _, _, _, _, _, name = aura_env.getPlayerInfoByGUID(guid);
+    return name or "?";
+end
+
+aura_env.getColoredPlayerNameByGUID = function(guid)
+    local _, class, _, _, _, name = aura_env.getPlayerInfoByGUID(guid);
+    if (class ~= nil and name ~= nil) then
+        return WrapTextInColorCode(name, select(4, GetClassColor(class)))
+    end
+    return "?";
+end
+
+-- General Functions
+aura_env.resetDynamicVariables = function()
+    aura_env.lastUpdate = nil;
+    aura_env.report = "";
+end
+
+aura_env.getPlayerInfoByGUID = function(guid)
+    if (WeakAuras.IsOptionsOpen()) then
+        return "", aura_env.demoClassTable[guid], "", "", "", aura_env.demoNameTable[guid];
+    end
+
+    return GetPlayerInfoByGUID(guid);
+end
+
+-- Glow Functions
 aura_env.shouldWeMakeFramesGlow = function()
     -- If the user has enabled the feature and the table is ready
     return aura_env.config.glow 
@@ -217,64 +275,7 @@ aura_env.stopFrameGlow = function(frame)
     LCG.PixelGlow_Stop(frame);
 end
 
-aura_env.clearTables = function()
-    -- Do we need to free tables?
-    aura_env.nameTable = {};
-    aura_env.sortTable = {};
-    aura_env.debuffTable = {};
-    aura_env.glowTable = {};
-end
-
-aura_env.tableIsReady = function(tbl)
-    -- Check if var is not nil and var is a table
-    return tbl ~= nil and type(tbl) == "table";
-end
-
-aura_env.tablesAreReady = function()
-    -- Check if each table is ready
-    return aura_env.tableIsReady(aura_env.nameTable) 
-        and aura_env.tableIsReady(aura_env.debuffTable) 
-        and aura_env.tableIsReady(aura_env.sortTable);
-end
-
-aura_env.tableIsEmpty = function(tbl)
-    -- Assumes Tbl Is A Table
-    return next(tbl, nil) == nil;
-end
-
-aura_env.shouldUpdate = function(currentTime, lastUpdate)
-  -- Update Every 100ms
-  return lastUpdate == nil or currentTime >= lastUpdate + 0.1;
-end
-
-aura_env.buildReport = function(nameTable, sortTable, debuffTable)
-    local report = aura_env.buildHeader();
-    local currentTime = GetTime();
-    
-    -- Build String with Names in order, and debuff present up to custom option limit
-    for k, v in pairs(sortTable) do
-        if (tonumber(k) <= aura_env.config.lines and nameTable[v] ~= nil and debuffTable[v] ~= nil) then
-            local name = nameTable[v];
-            local endDuration = tonumber(debuffTable[v]);
-            local durationLeft = endDuration -  currentTime;
-            report = string.format("%s%s - %.1f\n", report, name, durationLeft);
-        end
-    end
-    
-    return report;
-end
-
-aura_env.buildHeader = function()
-  local iconSettings = ":30:30:0:-10:48:48:4:44:4:44"
-  return string.format("|T%d%s|t %s\n\n", aura_env.iconId, iconSettings, aura_env.spellName)
-end
-
-aura_env.resetDynamicVariables = function()
-    aura_env.lastUpdate = nil;
-    aura_env.report = "";
-end
-
--- Demo WIP
+-- Demo Functions
 aura_env.demoDebuffKeyTable = {
     ["A"] = 14,
     ["B"] = 13,
@@ -295,22 +296,40 @@ aura_env.demoDebuffKeyTable = {
 
 aura_env.demoDebuffTable = {};
 
+aura_env.demoClassTable = {
+    ["A"] = "DRUID",
+    ["B"] = "MAGE",
+    ["C"] = "SHAMAN",
+    ["D"] = "PALADIN",
+    ["E"] = "DRUID",
+    ["F"] = "DEATHKNIGHT",
+    ["G"] = "DEATHKNIGHT",
+    ["H"] = "DRUID",
+    ["I"] = "DRUID",
+    ["J"] = "MAGE",
+    ["K"] = "ROGUE",
+    ["L"] = "WARRIOR",
+    ["M"] = "PALADIN",
+    ["N"] = "WARLOCK",
+    ["O"] = "PRIEST",
+}
+
 aura_env.demoNameTable = {
-    ["A"] = WrapTextInColorCode("Auro", select(4, GetClassColor("DRUID"))),
-    ["B"] = WrapTextInColorCode("Baifer", select(4, GetClassColor("MAGE"))),
-    ["C"] = WrapTextInColorCode("Sensations", select(4, GetClassColor("SHAMAN"))),
-    ["D"] = WrapTextInColorCode("Ugly", select(4, GetClassColor("PALADIN"))),
-    ["E"] = WrapTextInColorCode("Rev", select(4, GetClassColor("DRUID"))),
-    ["F"] = WrapTextInColorCode("Rav", select(4, GetClassColor("DEATHKNIGHT"))),
-    ["G"] = WrapTextInColorCode("Tath", select(4, GetClassColor("DEATHKNIGHT"))),
-    ["H"] = WrapTextInColorCode("Mythix", select(4, GetClassColor("DRUID"))),
-    ["I"] = WrapTextInColorCode("Nighte", select(4, GetClassColor("DRUID"))),
-    ["J"] = WrapTextInColorCode("Skyline", select(4, GetClassColor("MAGE"))),
-    ["K"] = WrapTextInColorCode("Bacon", select(4, GetClassColor("ROGUE"))),
-    ["L"] = WrapTextInColorCode("Fish", select(4, GetClassColor("WARRIOR"))),
-    ["M"] = WrapTextInColorCode("Kind", select(4, GetClassColor("PALADIN"))),
-    ["N"] = WrapTextInColorCode("Gahhda", select(4, GetClassColor("WARLOCK"))),
-    ["O"] = WrapTextInColorCode("Luna", select(4, GetClassColor("PRIEST"))),
+    ["A"] = "Auro",
+    ["B"] = "Baifer",
+    ["C"] = "Sensations",
+    ["D"] = "Ugly",
+    ["E"] = "Rev",
+    ["F"] = "Rav",
+    ["G"] = "Tath",
+    ["H"] = "Mythix",
+    ["I"] = "Nighte",
+    ["J"] = "Skyline",
+    ["K"] = "Bacon",
+    ["L"] = "Fish",
+    ["M"] = "Kind",
+    ["N"] = "Gahhda",
+    ["O"] = "Luna",
 }
 
 aura_env.shouldDemo = function()
@@ -333,16 +352,18 @@ aura_env.trimDemoDebuffTable = function(demoDebuffTable)
       newDemoDebuffTable[guid] = time;
     end
   end
+  wipe(demoDebuffTable);
   return newDemoDebuffTable;
 end
 
 aura_env.buildDemoReport = function()
     if (not aura_env.tableIsReady(aura_env.demoDebuffTable) or aura_env.tableIsEmpty(aura_env.demoDebuffTable)) then
+      aura_env.demoDebuffTable = wipe(aura_env.demoDebuffTable);
       aura_env.demoDebuffTable = aura_env.buildDemoDebuffTable();
     end
     aura_env.demoDebuffTable = aura_env.trimDemoDebuffTable(aura_env.demoDebuffTable);
     local sortTable = aura_env.buildSortTable(aura_env.demoDebuffTable);
-    return aura_env.buildReport(aura_env.demoNameTable, sortTable, aura_env.demoDebuffTable);
+    return aura_env.buildReport(sortTable, aura_env.demoDebuffTable);
 end
 
 -- Find Raid Frame https://wago.io/FindRaidFrame
