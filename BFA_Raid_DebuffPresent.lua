@@ -145,7 +145,7 @@ aura_env.buildSortTable = function(debuffTable)
         
         -- Sort New Table, Order For Key, GUID For Value
         table.sort(sortTable, function(a, b)
-                return sortFunction(aura_env.getPlayerNameByGUID(a), aura_env.getPlayerNameByGUID(ba));
+                return sortFunction(aura_env.getPlayerNameByGUID(a), aura_env.getPlayerNameByGUID(b));
         end)
     end
     
