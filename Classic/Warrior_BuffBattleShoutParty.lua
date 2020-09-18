@@ -11,12 +11,14 @@ function(event)
             -- Check If Unit Qualifies (Player Is In Range, Player Is Alive, Player Does Not Have Buff, Player Is Melee [Warrior, Rogue, Paladin, Druid, Hunter])
             local missingAura = WA_GetUnitBuff(unit, "Battle Shout") == nil;
             local unitIsVisible = UnitIsVisible(unit); -- Takes Care Of Online (Apparently "In Range" too [50yds or so])
-
+            
             local _, className = UnitClass(unit);
             local isMelee = aura_env.isMeleeClass(className);
-
+            
+            local isPaladin = className == "PALADIN"
             local isViable = unitIsVisible and isMelee;
-            if (isViable) then
+            local blockPaladin = not (aura_env.config.ignorePaladin and isPaladin);
+            if (isViable and blockPaladin) then
                 table.insert(unitsViable, unit);
                 if (missingAura) then
                     -- If So Unit To Array
@@ -41,6 +43,9 @@ end
 
 -- Custom Text [Every Frame]
 function()
+    if (WeakAuras.IsOptionsOpen()) then
+        return "0/0";
+    end
     -- Print Header Via Config
     -- Print Each Players Name Class Colored
     if (aura_env.shouldRun(aura_env.lastTextRun, aura_env.config.throttle)) then
@@ -69,7 +74,7 @@ aura_env.isMeleeClass = function(className)
     return className == "WARRIOR" or className == "ROGUE" or className == "PALADIN" or className == "SHAMAN" or className == "DRUID"
 end
 
-aura_env.isManaClass = function(classId)
+aura_env.isManaClass = function(className)
     return not (className == "WARRIOR" or className == "ROGUE");
 end
 

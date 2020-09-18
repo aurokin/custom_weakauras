@@ -2,12 +2,12 @@
 function()
     local now = GetTime();
     -- Once Per Throttle (Default 1 Second)
-    if (aura_env.lastRun == nil or aura_env.lastRun + aura_env.config.throttle < now) then
+    if (aura_env.lastRun == nil or aura_env.lastRun + (aura_env.config.throttle / 1000) < now) then
         local casterTable = aura_env.createPercentTable(true)
         local meleeTable = aura_env.createPercentTable(false)
-
-        aura_env.text = aura_env.createDisplayText(casterTable, meleeTable)
         
+        aura_env.text = aura_env.createDisplayText(casterTable, meleeTable)
+        aura_env.lastRun = now;
     end
     -- Loop Through Each Member Of Raid
     -- If They Qualify (Class, PowerType, Not On NameBlackList)
@@ -17,8 +17,6 @@ function()
     -- Always True, Load Only In Instances?
     return true;
 end
-
-
 
 -- Actions Init
 
@@ -95,11 +93,11 @@ aura_env.createDisplayText = function(casterTable, meleeTable)
     -- Average Total Too
     local averageCasterPercent = aura_env.createAveragePercentString(casterTable);
     local averageMeleePercent = aura_env.createAveragePercentString(meleeTable);
-
+    
     if (averageMeleePercent ~= nil and averageCasterPercent ~= nil and aura_env.config.averageTotal) then
         local totalTable = aura_env.mergeTables(casterTable, meleeTable);
         local averageTotalPercent = aura_env.createAveragePercentString(totalTable);
-
+        
         str = string.format("Average Health: %s\n", averageTotalPercent)
     end
     
@@ -119,10 +117,10 @@ aura_env.mergeTables = function(a, b)
     for k, v in pairs (a) do
         tbl[k] = v;
     end
-
+    
     for k, v in pairs (b) do
         tbl[k] = v;
     end
-
+    
     return tbl;
 end
