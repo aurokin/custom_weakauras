@@ -1,4 +1,4 @@
--- Trigger [PLAYER_REGEN_DISABLED,PLAYER_REGEN_ENABLED, ENCOUNTER_START, ENCOUNTER_END]
+-- Trigger [PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, ENCOUNTER_START, ENCOUNTER_END]
 function(event, ...)
     if (event == "ENCOUNTER_START") then
         aura_env.bossFight = true;
