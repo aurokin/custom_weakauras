@@ -1,33 +1,53 @@
--- Trigger [UNIT_AURA,  PLAYER_ENTERING_WORLD, UNIT_INVENTORY_CHANGED]
+-- Trigger [CLEU:SPELL_AURA_APPLIED, CLEU:SPELL_AURA_REMOVED, CLEU:UNIT_DIED, PLAYER_ENTERING_WORLD, BAG_UPDATE]
 function(s, e, ...)
-    if (e == "UNIT_INVENTORY_CHANGED" or e == "PLAYER_ENTERING_WORLD") then
+    local bagScan = false;
+    if (e == "BAG_UPDATE" or e == "PLAYER_ENTERING_WORLD") then
         aura_env.clearBag();
         aura_env.scanBags();
+        bagScan = true;
     end
     
-    -- Clear State
-    for _, state in pairs(s) do
-        state.show = false;
-        state.changed = true;
+    local playerDied = false;
+    local validSpell = false;
+    if (e == "COMBAT_LOG_EVENT_UNFILTERED") then
+        local subEvent = select(2, ...);
+        local destGUID = select(8, ...);
+        
+        if ((subEvent == "SPELL_AURA_APPLIED" or subEvent == "SPELL_AURA_REMOVED") and destGUID == UnitGUID("player")) then
+            local spellName = select(13, ...);
+            if (aura_env.buffNames[spellName] ~= nil) then
+                validSpell = true;
+            end
+        elseif (subEvent == "UNIT_DIED" and destGUID == UnitGUID("player")) then
+            playerDied = true;
+        end
     end
     
-    local active = false;
-    
-    for itemId, stacks in pairs(aura_env.itemsInBag) do
-        active = true;
-        local apiItemInfo = {GetItemInfo(itemId)};
-        local itemName = select(1, unpack(apiItemInfo));
-        local itemIcon = select(10, unpack(apiItemInfo));
-        local buffIsActive = aura_env.isBuffActive(itemId)
-        s[itemId] = {
-            show = not buffIsActive,
-            changed = true,
-            name = itemName,
-            icon = itemIcon,
-            stacks = stacks,
-        }
+    if (bagScan or validSpell or playerDied) then
+        -- Clear State
+        for _, state in pairs(s) do
+            state.show = false;
+            state.changed = true;
+        end
+        
+        local active = false;
+        
+        for itemId, stacks in pairs(aura_env.itemsInBag) do
+            active = true;
+            local apiItemInfo = {GetItemInfo(itemId)};
+            local itemName = select(1, unpack(apiItemInfo));
+            local itemIcon = select(10, unpack(apiItemInfo));
+            local buffIsActive = aura_env.isBuffActive(itemId)
+            s[itemId] = {
+                show = not buffIsActive,
+                changed = true,
+                name = itemName,
+                icon = itemIcon,
+                stacks = stacks,
+            }
+        end
+        return active;
     end
-    return active;
 end
 
 -- Name Is Used For Editing Init
@@ -355,6 +375,18 @@ local buildBuffGroups = function()
     end
 end
 buildBuffGroups();
+
+aura_env.buffNames = {}
+local buildBuffNames = function()
+    for itemId, itemInfo in pairs(aura_env.items) do
+        local buffId = itemInfo["buffId"];
+        local name = GetSpellInfo(buffId);
+        if (name ~= nil and buffId ~= nil) then
+            aura_env.buffNames[name] = buffId;
+        end
+    end
+end
+buildBuffNames();
 
 aura_env.itemsInBag = {};
 
