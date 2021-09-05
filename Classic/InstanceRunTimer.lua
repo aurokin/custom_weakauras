@@ -6,20 +6,19 @@ function(e, ...)
         if (subEvent == "UNIT_DIED") then
             local destGUID = select(8, ...);
             local destName = select(9, ...);
-            aura_env.sendMsg("UNIT_DIED", destGUID, destName);
-
+            
             if (not aura_env.mobsDeadGUIDs[destGUID] and not aura_env.bannedMobs[destName]) then
                 if (not aura_env.isNameInParty(destName)) then
                     aura_env.mobsDeadGUIDs[destGUID] = true;
                     aura_env.mobsDead = aura_env.mobsDead + 1;
-
+                    
                     if (aura_env.importantMobs[destName]) then
                         table.insert(aura_env.importantMobsDead, destName)
                         aura_env.importantMobsDeadTimers[destName] = GetTime();
-
+                        
                         aura_env.importantMobsText = aura_env.generateImportantMobText(aura_env.importantMobsDead, aura_env.importantMobsDeadTimers, aura_env.startTime)
                     end
-
+                    
                     if (aura_env.endMobs[destName] and aura_env.endTime == nil) then
                         aura_env.endTime = GetTime();
                     end
@@ -50,12 +49,23 @@ end
 
 -- Custom Text [Every Frame]
 function()
+    if (WeakAuras.IsOptionsOpen()) then
+        local str = "Starting Soon";
+        if (aura_env.config.mobsDead) then
+            str = string.format("%s\nMobs Dead: 0", str);
+        end
+
+        return str;
+    end
+    
     local str = "";
     
     str = string.format("%s%s\n", str, aura_env.generateText(aura_env.startTime, aura_env.endTime));
     
-    str = string.format("%sMobs Dead: %d\n", str, aura_env.mobsDead);
-
+    if (aura_env.config.mobsDead) then
+        str = string.format("%sMobs Dead: %d\n", str, aura_env.mobsDead);
+    end
+    
     if (aura_env.importantMobsText ~= "") then
         str = string.format("%s%s", str, aura_env.importantMobsText);
     end
@@ -65,7 +75,7 @@ end
 
 -- Actions Init
 -- Register Sync
-aura_env.prefix = "AuroIRT";
+aura_env.prefix = "AuroIRT1";
 C_ChatInfo.RegisterAddonMessagePrefix(aura_env.prefix)
 
 -- Constant Data
@@ -74,6 +84,10 @@ aura_env.endMobs = {
     ["Ragnaros"] = true,
     -- Blackwing Lair
     ["Nefarian"] = true,
+    -- Ahn'Qiraj
+    ["C'Thun"] = true,
+    -- Naxxaramas
+    ["Kel'Thuzad"] = true,
     -- Live Strath
     ["Balnazzar"] = true,
     -- Dead Strath
@@ -90,6 +104,8 @@ aura_env.endMobs = {
     ["King Gordok"] = true,
     -- DM: W
     ["Prince Tortheldrin"] = true,
+    -- ZG
+    ["Hakkar"] = true,
     -- Test
     ["Mangy Wolf"] = true,
     
@@ -116,6 +132,32 @@ aura_env.importantMobs = {
     ["Flamegor"] = true,
     ["Chromaggus"] = true,
     ["Nefarian"] = true,
+    -- Ahn'Qiraj
+    ["The Prophet Skeram"] = true,
+    ["Vem"] = true,
+    ["Battleguard Sartura"] = true,
+    ["Fankriss the Unyielding"] = true,
+    ["Viscidus"] = true,
+    ["Princess Huhuran"] = true,
+    ["Emperor Vek'nilash"] = true,
+    ["Ouro"] = true,
+    ["C'Thun"] = true,
+    -- Naxxaramas
+    ["Anub'Rekhan"] = true,
+    ["Grand Widow Faerlina"] = true,
+    ["Maexxna"] = true,
+    ["Noth the Plaguebringer"] = true,
+    ["Heigan the Unclean"] = true,
+    ["Loatheb"] = true,
+    ["Instructor Razuvious"] = true,
+    ["Gothik the Harvester"] = true,
+    ["The Four Horsemen"] = true,
+    ["Patchwerk"] = true,
+    ["Grobbulus"] = true,
+    ["Gluth"] = true,
+    ["Thaddius"] = true,
+    ["Sapphiron"] = true,
+    ["Kel'Thuzad"] = true,
     -- Live Strath
     ["Fras Siabi"] = true,
     ["Skul"] = true,
@@ -189,9 +231,6 @@ aura_env.importantMobs = {
     ["Immol'thar"] = true,
     ["Prince Tortheldrin"] = true,
     ["Lord Hel'nurath"] = true,
-    -- Test
-    ["Mangy Wolf"] = true,
-    ["Forest Spider"] = true,
 }
 
 aura_env.bannedMobs = {
@@ -295,15 +334,17 @@ end
 
 aura_env.generateImportantMobText = function(importantMobsDead, importantMobsDeadTimers, startTime)
     local str = "";
-
-    for _, name in ipairs(importantMobsDead) do
-        local timeKilled = importantMobsDeadTimers[name];
-        if (timeKilled ~= nil) then
-            local timeStr = aura_env.generateTime(timeKilled - startTime, aura_env.config.ms);
-            str = string.format("%s%s - %s\n", str, name, timeStr);
+    
+    if (aura_env.config.importantMobs) then
+        for _, name in ipairs(importantMobsDead) do
+            local timeKilled = importantMobsDeadTimers[name];
+            if (timeKilled ~= nil) then
+                local timeStr = aura_env.generateTime(timeKilled - startTime, aura_env.config.ms);
+                str = string.format("%s%s - %s\n", str, name, timeStr);
+            end
         end
     end
-
+    
     return str;
 end
 

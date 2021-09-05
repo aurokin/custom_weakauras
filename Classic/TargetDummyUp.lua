@@ -2,8 +2,10 @@
 function(s, e, ...)
     if (e == "PLAYER_ENTERING_WORLD") then
         s = aura_env.buildGroup(s);
+        return true
     elseif (e == "GROUP_ROSTER_UPDATE") then
         s = aura_env.buildGroup(s);
+        return true;
     elseif (e == "COMBAT_LOG_EVENT_UNFILTERED") then
         local subEvent = select(2, ...);
         if (subEvent == "SPELL_CAST_SUCCESS") then
@@ -13,15 +15,20 @@ function(s, e, ...)
         else
             s = aura_env.updateState(s, false);
         end
+
+        if (aura_env.changed) then
+            aura_env.changed = false;
+            return true;
+        end
     end
-    
-    return true;
 end
 
 -- Actions Init
 aura_env.targetDummiesUp = {};
 aura_env.unitsInLastRun = {};
 aura_env.nextUpdate = nil;
+aura_env.changed = false;
+
 aura_env.targetDummyCast = {
     ["Masterwork Target Dummy"] = true,
     ["Whipper Root Tuber"] = true,
@@ -70,6 +77,7 @@ aura_env.updateState = function(s, forced)
                 if (s[unit].targetDummyUp ~= targetDummyUp) then
                     s[unit].targetDummyUp = targetDummyUp
                     s[unit].changed = true;
+                    aura_env.changed = true;
                 end
             end
         end
