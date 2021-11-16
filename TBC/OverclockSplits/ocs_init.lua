@@ -1,7 +1,6 @@
 aura_env.zones = {
     -- SSC
     [332] = {
-        ["zoneId"] = 332,
         ["zoneName"] = "SSC",
         ["zoneIcon"] = 17751,
         ["bosses"] = {
@@ -103,87 +102,310 @@ aura_env.zones = {
             }
         },
         ["starters"] = {
-            -- Hydross
-            [21216] = true,
-            -- Lurker
-            [21217] = true,
-            -- Tidecaller Packs
-            [21229] = true, -- Need other mobs that are in tidecaller Packs
-            -- Shatter Packs
-            [21301] = true,
-            
-        },
-        ["ender"] = {
-            -- Lady Vashj
-            [21212] = true,
+            [21217] = true, -- Lurker
+            [21216] = true, -- Hydross
+            -- Need Stuff from Shatter Pack
+            -- Need Stuff from Tide Pack
         },
         ["version"] = 1,
-    }   
+    },
+    -- TK
+    [334] = {
+        ["zoneName"] = "TK",
+        ["zoneIcon"] = 135739,
+        ["bosses"] = {
+            ["solarian"] = {
+                ["id"] = 18805,
+                ["displayId"] = 18239,
+                ["name"] = "High Astromancer Solarion",
+                ["order"] = 1,
+            },
+            ["alar"] = {
+                ["id"] = 19514,
+                ["displayId"] = 18945,
+                ["name"] = "Al'ar",
+                ["order"] = 2,
+            },
+            ["void"] = {
+                ["id"] = 19516,
+                ["displayId"] = 18951,
+                ["name"] = "Void Reaver",
+                ["order"] = 3,
+            },
+            ["kael"] = {
+                ["id"] = 19622,
+                ["displayId"] = 20023,
+                ["name"] = "Kael'thas Sunstrider",
+                ["order"] = 4,
+            },
+        },
+        ["trash"] = {
+            ["legionnaire"] = {
+                ["ids"] = {
+                    [20031] = true,
+                },
+                ["name"] = "Bloodwarder Legionnaire",
+                ["amount"] = 11,
+                ["order"] = 1,
+                ["displayId"] = 19386,
+            },
+            ["vindicator"] = {
+                ["ids"] = {
+                    [20032] = true,
+                },
+                ["name"] = "Bloodwarder Vindicator",
+                ["amount"] = 3,
+                ["order"] = 2,
+                ["displayId"] = 19388,
+            },
+            ["squire"] = {
+                ["ids"] = {
+                    [20036] = true,
+                },
+                ["name"] = "Bloodwarder Squire",
+                ["amount"] = 12,
+                ["order"] = 3,
+                ["displayId"] = 19394,
+            },
+            ["falconer"] = {
+                ["ids"] = {
+                    [20037] = true,
+                },
+                ["name"] = "Tempest Falconer",
+                ["amount"] = 4,
+                ["order"] = 4,
+                ["displayId"] = 19398,
+            },
+            ["hawk"] = {
+                ["ids"] = {
+                    [20039] = true,
+                },
+                ["name"] = "Phoenix-Hawk",
+                ["amount"] = 4,
+                ["order"] = 5,
+                ["displayId"] = 19299,
+            },
+            ["devastator"] = {
+                ["ids"] = {
+                    [20040] = true,
+                },
+                ["name"] = "Crystalcore Devastator",
+                ["amount"] = 4,
+                ["order"] = 6,
+                ["displayId"] = 19410,
+            },
+            ["sentinel"] = {
+                ["ids"] = {
+                    [20041] = true,
+                },
+                ["name"] = "Crystalcore Sentinel",
+                ["amount"] = 10,
+                ["order"] = 7,
+                ["displayId"] = 19300,
+            },
+            ["lord"] = {
+                ["ids"] = {
+                    [20046] = true,
+                },
+                ["name"] = "Astromancer Lord",
+                ["amount"] = 1,
+                ["order"] = 8,
+                ["displayId"] = 19423,
+            },
+            ["scryer"] = {
+                ["ids"] = {
+                    [20045] = true,
+                },
+                ["name"] = "Nether Scryer",
+                ["amount"] = 2,
+                ["order"] = 9,
+                ["displayId"] = 19474,
+            },
+            ["mage"] = {
+                ["ids"] = {
+                    [20047] = true,
+                },
+                ["name"] = "Crimson Hand Battle Mage",
+                ["amount"] = 4,
+                ["order"] = 10,
+                ["displayId"] = 19499,
+            },
+        },
+        ["starters"] = {
+            [20034] = true, -- Star Scryer
+            [20032] = true, -- Bloodwarder Vindicator
+            [20031] = true, -- Bloodwarder Legionnaire
+            [20033] = true, -- Astromancer
+            [20036] = true, -- Bloodwarder Squire
+            [20035] = true, -- Bloodwarder Marshal
+        },
+        ["version"] = 1,
+    }
 }
 
-aura_env.resetState = function()
+aura_env.bannedSpells = {
+    [35915] = true, -- Molten Armor
+    [14325] = true, -- Hunter's Mark
+    [25596] = true, -- Mind Soothe
+    [26995] = true, -- Soothe Animal
+    [10909] = true, -- Mind Vision
+}
+
+local enhanceZones = function(zones)
+    for zoneId, info in pairs(zones) do
+        info["zoneId"] = zoneId;
+        info["interactables"] = {};
+
+        if (zoneId == 334 and aura_env.config.tk.bossesOnly) then
+            info["trash"] = {};
+        end
+        
+        for key, bossInfo in pairs(info["bosses"]) do
+            info["interactables"][bossInfo["id"]] = key;
+        end
+
+        for key, trashInfo in pairs(info["trash"]) do
+            for trashId, _ in pairs(trashInfo["ids"]) do
+                info["interactables"][trashId] = key;
+            end
+        end
+
+        if (zoneId == 332 and aura_env.config.ssc.bossStart) then
+            local bossIds = {};
+            for key, bossInfo in pairs(info["bosses"]) do
+                bossIds[bossInfo["id"]] = true;
+            end
+            info["starters"] = bossIds;
+        end
+    end
+end
+enhanceZones(aura_env.zones);
+
+local octPresent = OverclockTools ~= nil and OverclockTools.Constants ~= nil and OverclockTools.Constants.Version >= 5;
+local baseKey = "ocSplits";
+local currentRunKey = string.format("%s-curRun", baseKey);
+local currentZoneKey = string.format("%s-curZone", baseKey);
+local splitsKey = string.format("%s-splits", baseKey);
+
+aura_env.resetState = function(octReset)
     aura_env.runStarted = false;    
     aura_env.runLoaded = false;
     aura_env.currentRun = {};
     aura_env.zoneTbl = {};
     aura_env.splits = {};
+
+    if (octReset and octPresent) then
+        OverclockTools.WeakAuras.SaveData(currentRunKey, nil);
+        OverclockTools.WeakAuras.SaveData(currentZoneKey, nil);
+    end
 end
-aura_env.resetState();
+aura_env.resetState(false);
 
 aura_env.timeToString = function(t)
-    local floor = math.floor(t/60);
-    return string.format("%2d/%2d", floor, t - floor); 
+    local tFloor = math.floor(t/60);
+    local mins = string.format("%d", tFloor);
+    if (tFloor < 10) then
+        mins = string.format("0%d", tFloor);
+    end
+    local seconds = t - (tFloor * 60);
+    if (seconds < 10) then
+        seconds = string.format("0%d", seconds);
+    else
+        seconds = string.format("%d", seconds);
+    end
+    return string.format("%s:%s", mins, seconds); 
 end
 
 aura_env.loadZone = function(zoneId)
     return aura_env.zones[zoneId];    
 end
 
-aura_env.setupRunState = function(zoneId)
+aura_env.setupRunState = function(zoneId, forced)
     local zoneTbl = aura_env.loadZone(zoneId);
     if (zoneTbl ~= nil) then
-        local t = {
-            ["startTime"] = nil,
-            ["endTime"] = nil,
-            ["bosses"] = {},
-            ["trash"] = {},
-            ["bossIds"] = {},
-            ["trashIds"] = {},
-            ["totalBosses"] = 0,            
-        };
-        
-        for key, info in pairs(zoneTbl["bosses"]) do
-            local id = info["id"];
-            t["bossIds"][id] = true;
-            t["bosses"][key] = {
-                ["name"] = info["name"],
-                ["order"] = info["order"],
-                ["current"] = 0,
-                ["total"] = 1,
-                ["completeTime"] = nil,
-            }
-            t["totalBosses"] = t["totalBosses"] + 1;
-        end
-        
-        for key, info in pairs(zoneTbl["trash"]) do
-            t["trash"][key] = {
-                ["name"] = info["name"],
-                ["order"] = info["order"],
-                ["current"] = 0,
-                ["total"] = info["amount"],                
-            }
-            
-            for id, enabled in pairs(info["ids"]) do
-                if (enabled) then
-                    t["trashIds"][id] = key;
-                end 
+        local backupLoaded = false;
+
+        if (octPresent and not forced) then
+            local run = OverclockTools.WeakAuras.GetData(currentRunKey);
+            local zone = OverclockTools.WeakAuras.GetData(currentZoneKey);
+
+            if (run ~= nil and zone ~= nil and zone["zoneId"] == zoneId) then
+                aura_env.currentRun = run;
+                aura_env.zoneTbl = zone;
+                aura_env.loadSplits(zoneId);
+                aura_env.runLoaded = true;
             end
         end
-        
-        aura_env.currentRun = t;
-        aura_env.zoneTbl = zoneTbl;
-        aura_env.splits = {};
-        aura_env.runLoaded = true;
+
+        if (not backupLoaded) then
+            local t = {
+                ["startTime"] = nil,
+                ["endTime"] = nil,
+                ["bosses"] = {},
+                ["trash"] = {},
+                ["bossIds"] = {},
+                ["trashIds"] = {},
+                ["totalBosses"] = 0,            
+            };
+            
+            for key, info in pairs(zoneTbl["bosses"]) do
+                local id = info["id"];
+                t["bossIds"][id] = true;
+                t["bosses"][key] = {
+                    ["name"] = info["name"],
+                    ["order"] = info["order"],
+                    ["current"] = 0,
+                    ["total"] = 1,
+                    ["completeTime"] = nil,
+                }
+                t["totalBosses"] = t["totalBosses"] + 1;
+            end
+            
+            for key, info in pairs(zoneTbl["trash"]) do
+                t["trash"][key] = {
+                    ["name"] = info["name"],
+                    ["order"] = info["order"],
+                    ["current"] = 0,
+                    ["total"] = info["amount"],                
+                }
+                
+                for id, enabled in pairs(info["ids"]) do
+                    if (enabled) then
+                        t["trashIds"][id] = key;
+                    end 
+                end
+            end
+            
+            aura_env.currentRun = t;
+            aura_env.zoneTbl = zoneTbl;
+            aura_env.splits = {};
+            aura_env.runLoaded = true;
+
+            if (octPresent) then
+                OverclockTools.WeakAuras.SaveData(currentRunKey, t);
+                OverclockTools.WeakAuras.SaveData(currentZoneKey, zoneTbl);
+                aura_env.loadSplits(zoneId);
+            end
+        end
+        return true;
+    else
+        aura_env.resetState(true);
+        return false;
+    end
+end
+
+aura_env.loadSplits = function(zoneId)
+    if (octPresent) then
+        local splits = OverclockTools.WeakAuras.GetData(splitsKey);
+        if (splits ~= nil and splits[zoneId] ~= nil) then
+            aura_env.splits = splits[zoneId];
+        end
+    end
+end
+
+aura_env.backupCurrentRun = function(run)
+    if (octPresent) then
+        OverclockTools.WeakAuras.SaveData(currentRunKey, run);
     end
 end
 
@@ -207,7 +429,7 @@ aura_env.endRun = function()
                 break;
             end
             
-            splits["bosses"][key] = info["completeTime"]  - curRun["startTime"];
+            splits["bosses"][key] = info["completeTime"] - curRun["startTime"];
         end
         
         for key, info in pairs(curRun["trash"]) do
@@ -217,10 +439,26 @@ aura_env.endRun = function()
             end
         end
         
-        if (complete and (aura_env.splits["runTime"] == nil or aura_env.splits["runTime"] > splits["runTime"])) then
+        if (complete and octPresent and (aura_env.splits["runTime"] == nil or aura_env.splits["runTime"] > splits["runTime"])) then
             -- Save Backup
+            local splitsDb = OverclockTools.WeakAuras.GetData(splitsKey);
+            splitsDb[aura_env.zoneTbl["zoneId"]] = splits;
+            OverclockTools.WeakAuras.SaveData(splitsKey, splitsDb);
         end 
     end
     
 end 
 
+aura_env.getNpcIdFromGUID = function(guid)
+    if (type(guid) == "string") then
+        local guidTbl = { strsplit("-", guid) }
+        if (guidTbl[6] ~= nil) then
+            local npcId = tonumber(guidTbl[6]);
+            if (npcId ~= nil) then
+                return npcId;
+            end
+        end
+    end
+
+    return 0;
+end
