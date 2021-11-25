@@ -3,6 +3,15 @@ aura_env.zones = {
     [332] = {
         ["zoneName"] = "SSC",
         ["zoneIcon"] = 17751,
+        ["special"] = {
+            ["console"] = {
+                ["displayId"] = 17751,
+                ["name"] = "Consoles",
+                ["amount"] = 5,
+                ["order"] = 1,
+                ["emote"] = "You hear the sound of giant gears churning to life below the depths..."
+            }
+        },
         ["bosses"] = {
             ["lurker"] = {
                 ["id"] = 21217,
@@ -113,6 +122,7 @@ aura_env.zones = {
     [334] = {
         ["zoneName"] = "TK",
         ["zoneIcon"] = 135739,
+        ["special"] = {},
         ["bosses"] = {
             ["solarian"] = {
                 ["id"] = 18805,
@@ -249,6 +259,7 @@ aura_env.bannedSpells = {
     [25596] = true, -- Mind Soothe
     [26995] = true, -- Soothe Animal
     [10909] = true, -- Mind Vision
+    [37935] = true, -- Cleaning Field
 }
 
 local enhanceZones = function(zones)
@@ -324,12 +335,14 @@ aura_env.setupRunState = function(zoneId, forced)
     local zoneTbl = aura_env.loadZone(zoneId);
     if (zoneTbl ~= nil) then
         local backupLoaded = false;
+        aura_env.resetState(false);
 
         if (octPresent and not forced) then
             local run = OverclockTools.WeakAuras.GetData(currentRunKey);
             local zone = OverclockTools.WeakAuras.GetData(currentZoneKey);
 
             if (run ~= nil and zone ~= nil and zone["zoneId"] == zoneId) then
+                backupLoaded = true;
                 aura_env.currentRun = run;
                 aura_env.zoneTbl = zone;
                 aura_env.loadSplits(zoneId);
@@ -343,10 +356,23 @@ aura_env.setupRunState = function(zoneId, forced)
                 ["endTime"] = nil,
                 ["bosses"] = {},
                 ["trash"] = {},
+                ["special"] = {},
                 ["bossIds"] = {},
                 ["trashIds"] = {},
-                ["totalBosses"] = 0,            
+                ["totalBosses"] = 0,
+                ["totalSpecials"] = 0,
             };
+
+            for key, info in pairs(zoneTbl["special"]) do
+                t["special"][key] = {
+                    ["name"] = info["name"],
+                    ["order"] = info["order"],
+                    ["current"] = 0,
+                    ["total"] = info["amount"],
+                }
+
+                t["totalSpecials"] = t["totalSpecials"] + 1;
+            end
             
             for key, info in pairs(zoneTbl["bosses"]) do
                 local id = info["id"];
@@ -389,6 +415,8 @@ aura_env.setupRunState = function(zoneId, forced)
         end
         return true;
     else
+        -- Probably should force reset if your in a valid zone, and the instance id is different
+        -- Maybe reset local state here, force reset if your in valid zone and id doesn't match (and setup new state)
         aura_env.resetState(true);
         return false;
     end
@@ -442,6 +470,9 @@ aura_env.endRun = function()
         if (complete and octPresent and (aura_env.splits["runTime"] == nil or aura_env.splits["runTime"] > splits["runTime"])) then
             -- Save Backup
             local splitsDb = OverclockTools.WeakAuras.GetData(splitsKey);
+            if (splitsDb == nil) then
+                splitsDb = {};
+            end
             splitsDb[aura_env.zoneTbl["zoneId"]] = splits;
             OverclockTools.WeakAuras.SaveData(splitsKey, splitsDb);
         end 
